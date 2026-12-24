@@ -1,8 +1,6 @@
 /.vscode
 /data
-/docs
-/supplemental
+/data_path.local.txt
 /src/turkey_audio_detection.egg-info
 **/__pycache__
 /.claude/
-/CLAUDE.md
