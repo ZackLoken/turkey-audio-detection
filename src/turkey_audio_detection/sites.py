@@ -34,9 +34,7 @@ def load_site_map(path: str | Path) -> dict[str, str]:
 
 
 def attach_site(table: pd.DataFrame, site_map: dict[str, str]) -> pd.DataFrame:
-    """Add a `site_id` column from the map; unmapped ARUs fall back to
-    their aru_id.
-    """
+    """Add a `site_id` column from the map, or the aru_id where unmapped."""
     out = table.copy()
     aru = (
         out["aru_id"].astype(str)

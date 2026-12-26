@@ -1,6 +1,4 @@
-"""End-to-end smoke test for the SED trainer (synthetic clips,
-pretrained=False).
-"""
+"""End-to-end smoke test for the SED trainer on synthetic clips."""
 
 from __future__ import annotations
 
@@ -22,7 +20,7 @@ def test_train_sed_from_table_smoke(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(
         sed_training,
         "default_schedule",
-        lambda **kw: UnfreezeSchedule(
+        lambda **_kw: UnfreezeSchedule(
             [
                 Phase(
                     n_trainable_top_groups=2,

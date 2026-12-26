@@ -22,9 +22,7 @@ PRESENCE_ATTRIBUTES = ("tom_present", "hen_present")
 
 
 def _majority_vote(values: pd.Series) -> tuple[int, bool]:
-    """Return (majority_value, is_consensus). Ties resolve to 0 with
-    consensus=False.
-    """
+    """Return (majority_value, is_consensus); a tie gives (0, False)."""
     ints = values.fillna(0).astype(int)
     n = len(ints)
     if n == 0:

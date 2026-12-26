@@ -33,6 +33,7 @@ Event = tuple[float, float]
 
 
 def time_iou(a0: float, a1: float, b0: float, b1: float) -> float:
+    """Return the intersection over union of two time intervals."""
     inter = max(0.0, min(a1, b1) - max(a0, b0))
     union = (a1 - a0) + (b1 - b0) - inter
     return inter / union if union > 0 else 0.0
@@ -41,8 +42,9 @@ def time_iou(a0: float, a1: float, b0: float, b1: float) -> float:
 def match_events(
     gt: list[Event], pred: list[Event], iou_threshold: float = 0.3
 ) -> dict:
-    """Greedy descending-IoU matching -> {tp, fp, fn}. One GT matches one
-    prediction.
+    """Match events greedily by descending IoU and return {tp, fp, fn}.
+
+    One ground-truth event matches at most one prediction.
     """
     candidates: list[tuple[float, int, int]] = []
     for gi, (g0, g1) in enumerate(gt):
@@ -63,6 +65,7 @@ def match_events(
 
 
 def prf(tp: int, fp: int, fn: int) -> tuple[float, float, float]:
+    """Return precision, recall and F1, each 0 where it is undefined."""
     precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
     recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0
     f1 = (
@@ -117,8 +120,9 @@ def evaluate_table(
     merge_gap_s: float = 0.2,
     clip_duration_s: float = 3.0,
 ) -> dict:
-    """Run the model over a labeled table; return event metrics (IoU
-    sweep) + segment F1.
+    """Run the model over a labeled table and score it.
+
+    Returns the event metrics at each IoU threshold and the segment F1.
     """
     extractor = LogMelExtractor(mel)
     hop_s = (

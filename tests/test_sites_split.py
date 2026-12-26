@@ -1,4 +1,4 @@
-"""Tests for ARU->site mapping and site/year-grouped splits."""
+"""Tests for ARU->site mapping and site-grouped splits."""
 
 from __future__ import annotations
 

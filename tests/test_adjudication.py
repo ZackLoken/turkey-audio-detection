@@ -180,7 +180,6 @@ def test_adjudication_excludes_unsure_by_default(tmp_path: Path) -> None:
     kappa_df, disagreements_df = adjudicate_to_csv(
         labels_dir, tmp_path / "kappa.csv", tmp_path / "disagreements.csv"
     )
-    # With every row dropped by the unsure filter, every attribute reports
-    # n_items=0.
+    # The unsure filter drops every row, so each attribute counts no item.
     assert (kappa_df["n_items"] == 0).all()
     assert len(disagreements_df) == 0

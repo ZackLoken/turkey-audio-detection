@@ -419,6 +419,7 @@ def _cmd_run_all(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the parser of `turkey-pipeline` with its subcommands."""
     parser = argparse.ArgumentParser(prog="turkey-pipeline")
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -601,23 +602,20 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> int:
+    """Run the subcommand the command line names and return its exit code."""
     parser = build_parser()
     args = parser.parse_args()
     return int(args.func(args))
 
 
 def main_train() -> int:
-    """Console-script entry point for `turkey-train` - routes to the `train`
-    subcommand.
-    """
+    """Run the `train` subcommand, for the `turkey-train` console script."""
     sys.argv.insert(1, "train")
     return main()
 
 
 def main_classify() -> int:
-    """Console-script entry point for `turkey-classify` - routes to the
-    `classify` subcommand.
-    """
+    """Run the `classify` subcommand, for the `turkey-classify` script."""
     sys.argv.insert(1, "classify")
     return main()
 

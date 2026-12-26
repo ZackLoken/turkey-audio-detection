@@ -7,10 +7,11 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from turkey_audio_detection import __version__ as _PACKAGE_VERSION  # noqa:N812
+from turkey_audio_detection import __version__
 
 
 def file_sha256(path: Path) -> str:
+    """Return the SHA-256 of a file as hexadecimal text."""
     h = hashlib.sha256()
     with path.open("rb") as f:
         for chunk in iter(lambda: f.read(8192), b""):
@@ -19,10 +20,12 @@ def file_sha256(path: Path) -> str:
 
 
 def utc_now_iso() -> str:
+    """Return the current UTC time in ISO 8601 form."""
     return datetime.now(timezone.utc).isoformat()
 
 
 def make_run_id(prefix: str = "run") -> str:
+    """Return an ID made of the prefix and the current UTC second."""
     ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     return f"{prefix}_{ts}"
 
@@ -48,6 +51,7 @@ def build_stage_manifest(
     python_version: str | None = None,
     birdnet_version: str | None = None,
 ) -> dict:
+    """Build the manifest of one stage, both of its times being now."""
     now = utc_now_iso()
     return {
         "run_id": run_id,
@@ -59,7 +63,7 @@ def build_stage_manifest(
         "input_file_count": input_file_count,
         "input_content_hash": input_content_hash,
         "stage_outputs": stage_outputs,
-        "package_version": _PACKAGE_VERSION,
+        "package_version": __version__,
         "python_version": python_version,
         "birdnet_version": birdnet_version,
         "status": status,

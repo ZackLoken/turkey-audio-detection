@@ -1,4 +1,4 @@
-"""Tests for resume/idempotency behavior per plan verification item 7."""
+"""Tests for running a stage again and for repeated labels."""
 
 import json
 from pathlib import Path
@@ -48,9 +48,6 @@ def _make_detections(layout: RunLayout, wav_path: Path) -> pd.DataFrame:
 def test_extract_clips_no_duplicate_queue_rows_on_rerun(
     tmp_path: Path,
 ) -> None:
-    """Running stage_extract_clips twice on the same detections must not
-    produce duplicate queue rows.
-    """
     layout = RunLayout.from_project_root(tmp_path, "run_20260424T010101Z")
     layout.ensure_dirs()
 
@@ -78,7 +75,7 @@ class _FakeAnalyzer:
 
 def _make_fake_recording_cls(detections_by_path: dict, crash_on_path: str):
     class _FakeRecording:
-        def __init__(self, analyzer, audio_path, **kwargs) -> None:
+        def __init__(self, _analyzer, audio_path, **_kwargs) -> None:
             self.audio_path = audio_path
             self.detections: list[dict] = []
 
@@ -93,9 +90,7 @@ def _make_fake_recording_cls(detections_by_path: dict, crash_on_path: str):
 def test_run_birdnet_resumes_after_interruption(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A crash mid-run must not force
-    reprocessing files already checkpointed.
-    """
+    """A file already checkpointed is not analyzed again after a crash."""
     import birdnetlib
     import birdnetlib.analyzer
 
@@ -204,10 +199,7 @@ def test_birdnet_logs_a_file_it_cannot_analyze_and_goes_on(
 
 
 def test_label_append_only_latest_wins_on_duplicate(tmp_path: Path) -> None:
-    """Appending a second snapshot for the same item_id must preserve both
-    raw rows but latest-by-timestamp must resolve to the most recent
-    snapshot's presence flags.
-    """
+    """Two snapshots of one item stay in the file and the newer one counts."""
     from turkey_audio_detection.app import _append_label_row, _latest_by_item
 
     project_root = tmp_path

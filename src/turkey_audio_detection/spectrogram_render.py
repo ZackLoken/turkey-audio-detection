@@ -47,9 +47,9 @@ _BG = "#0e1117"  # matches Streamlit dark theme background
 def data_area_bounds(
     canvas_w: int, canvas_h: int
 ) -> tuple[float, float, float, float]:
-    """Pixel bounds (left, top, right, bottom) of the spectrogram data area
-    inside a (canvas_w, canvas_h) image. Anything outside this area is axis
-    chrome.
+    """Return the pixel bounds (left, top, right, bottom) of the data area.
+
+    They lie inside a (canvas_w, canvas_h) image; the rest is axis labels.
     """
     return (
         canvas_w * DATA_LEFT_FRAC,
