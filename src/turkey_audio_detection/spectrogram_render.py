@@ -46,7 +46,8 @@ def data_area_bounds(
 ) -> tuple[float, float, float, float]:
     """Pixel bounds (left, top, right, bottom) of the spectrogram data area
     inside a (canvas_w, canvas_h) image. Anything outside this area is axis
-    chrome."""
+    chrome.
+    """
     return (
         canvas_w * DATA_LEFT_FRAC,
         canvas_h * (1.0 - DATA_TOP_FRAC),

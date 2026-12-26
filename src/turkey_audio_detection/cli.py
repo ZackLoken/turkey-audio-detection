@@ -608,14 +608,16 @@ def main() -> int:
 
 def main_train() -> int:
     """Console-script entry point for `turkey-train` - routes to the `train`
-    subcommand."""
+    subcommand.
+    """
     sys.argv.insert(1, "train")
     return main()
 
 
 def main_classify() -> int:
     """Console-script entry point for `turkey-classify` - routes to the
-    `classify` subcommand."""
+    `classify` subcommand.
+    """
     sys.argv.insert(1, "classify")
     return main()
 

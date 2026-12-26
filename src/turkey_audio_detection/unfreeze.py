@@ -59,7 +59,8 @@ def default_schedule(
 ) -> UnfreezeSchedule:
     """Head-first phases, then progressively unfreeze one backbone group
     at a time, halving LR and batch size each phase (scaled per the
-    owner's recipe)."""
+    owner's recipe).
+    """
     phases = [
         Phase(
             n_trainable_top_groups=2,

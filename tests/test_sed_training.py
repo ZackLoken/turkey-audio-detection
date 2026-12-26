@@ -1,5 +1,6 @@
 """End-to-end smoke test for the SED trainer (synthetic clips,
-pretrained=False)."""
+pretrained=False).
+"""
 
 from __future__ import annotations
 

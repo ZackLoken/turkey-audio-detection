@@ -25,7 +25,7 @@ import librosa
 import numpy as np
 import pandas as pd
 import torch
-import torch.nn.functional as F  # noqa: N812
+import torch.nn.functional as F
 import torchaudio
 from torch.utils.data import Dataset
 

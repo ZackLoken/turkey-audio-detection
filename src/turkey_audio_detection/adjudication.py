@@ -15,7 +15,8 @@ PRESENCE_ATTRIBUTES = ("tom_present", "hen_present")
 def _empty_frame(columns: list[str]) -> pd.DataFrame:
     """Build an empty DataFrame with named columns. Wrapping the list in an
     Index keeps the call argument-type-clean (pandas-stubs typed `columns` as
-    `Axes | None`, not `list[str]`)."""
+    `Axes | None`, not `list[str]`).
+    """
     return pd.DataFrame(columns=pd.Index(columns))
 
 

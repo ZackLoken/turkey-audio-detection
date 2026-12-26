@@ -449,7 +449,8 @@ def region_to_rect(
 
 def derive_presence(regions: list[dict]) -> tuple[int, int]:
     """Return (tom_present, hen_present) booleans derived from a region
-    list."""
+    list.
+    """
     tom = int(any(r.get("label") == "Tom" for r in regions))
     hen = int(any(r.get("label") == "Hen" for r in regions))
     return tom, hen
@@ -505,7 +506,8 @@ def _inject_css() -> None:
 
 def _launch_via_streamlit() -> None:
     """Re-launch this module via `streamlit run` when called as a
-    console script."""
+    console script.
+    """
     import os
     import subprocess
     import sys
@@ -530,7 +532,8 @@ def _launch_via_streamlit() -> None:
 
 def main() -> None:
     """Entry point: re-launches via streamlit when called as a console
-    script."""
+    script.
+    """
     import os
 
     # _TURKEY_STREAMLIT_CHILD is set by _launch_via_streamlit() so Streamlit
