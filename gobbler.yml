@@ -7,7 +7,10 @@ dependencies:
   - pip
   - ffmpeg
   - pip:
-      - --extra-index-url https://download.pytorch.org/whl/cu130
+      - --extra-index-url https://download.pytorch.org/whl/cu134
+      # CUDA 13.4 builds of both for Python 3.13 on Windows, read from the index above.
+      - torch==2.16.0+cu134
+      - torchaudio==2.11.1+cu134
       # birdnetlib imports TensorFlow and audioread without declaring them.
       - tensorflow
       - audioread

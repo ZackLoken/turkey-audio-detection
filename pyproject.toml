@@ -17,6 +17,7 @@ dependencies = [
   "numpy>=2.0.0",
   "optuna>=3.6",
   "pandas>=2.2.0",
+  "pillow",
   "pydantic>=2.9.0",
   "pyyaml>=6.0.2",
   "resampy>=0.4",
