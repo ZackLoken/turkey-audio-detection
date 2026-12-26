@@ -32,7 +32,7 @@ Requirements: Git for Windows, Anaconda or Miniconda.
    ```
 
 2. Create and activate the conda environment, which installs the package
-   along with CUDA PyTorch, TensorFlow and ffmpeg:
+   along with PyTorch, TensorFlow and ffmpeg:
 
    ```
    conda env create -f gobbler.yml
