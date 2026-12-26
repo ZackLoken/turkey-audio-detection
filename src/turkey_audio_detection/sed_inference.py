@@ -14,12 +14,12 @@ and aggregated to presence + counts per site/day.
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 import librosa
 import numpy as np
 import pandas as pd
-import soundfile as sf  # noqa: F401  (kept for parity with other stages / future use)
 import torch
 
 from turkey_audio_detection.config import SedInferConfig
@@ -38,12 +38,14 @@ from turkey_audio_detection.sed_data import (
 )
 from turkey_audio_detection.sites import attach_site, load_site_map
 
+logger = logging.getLogger(__name__)
 _INDEX_TO_CLASS = {v: k for k, v in CLASS_INDEX.items()}
 
 
 def make_event_id(
     audio_path: str, start_s: float, end_s: float, label: str
 ) -> str:
+    """Create a stable ID for one detected event."""
     return "evt_" + _digest(
         [
             Path(audio_path).as_posix().lower(),
@@ -134,8 +136,7 @@ def frames_to_events(
 def stitch_windows(
     window_results: list[tuple[int, np.ndarray]], total_frames: int
 ) -> np.ndarray:
-    """Average overlapping per-frame probs onto a (N_CLASSES,
-    total_frames) timeline.
+    """Average overlapping frame probs onto a (N_CLASSES, total_frames) array.
 
     window_results: list of (frame_offset, probs[N_CLASSES, t_window]).
     """
@@ -152,9 +153,7 @@ def stitch_windows(
 
 
 def _window_starts(n_samples: int, win_n: int, stride_n: int) -> list[int]:
-    """Sample start indices tiling the whole signal, with a final
-    flush-right window.
-    """
+    """Return the start sample of each window, the last one flush right."""
     if n_samples <= win_n:
         return [0]
     starts = list(range(0, n_samples - win_n + 1, stride_n))
@@ -184,6 +183,9 @@ def infer_recording(
     try:
         y, _ = librosa.load(str(audio_path), sr=mel.sample_rate, mono=True)
     except Exception:
+        logger.exception(
+            "Cannot read the recording %s; it gets no events", audio_path
+        )
         return pd.DataFrame()
     if y.size == 0:
         return pd.DataFrame()
@@ -277,6 +279,12 @@ def aggregate_counts(
 
 
 def infer_sed(cfg: SedInferConfig, project_root: Path) -> dict:
+    """Run a trained model over the matched recordings and write its events.
+
+    Writes one events CSV per recording with events, the counts per site and
+    day, a summary and a manifest. Returns the inference ID, the number of
+    recordings and the number of events.
+    """
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     checkpoint = model_dir(Path(project_root), cfg.model_id) / "checkpoint.pt"
     if not checkpoint.exists():

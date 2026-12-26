@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import os
+import stat
 from pathlib import Path
 
 import numpy as np
@@ -63,8 +63,54 @@ def _header(at: AppTest) -> str:
     return at.subheader[0].value
 
 
-def test_goto_jumps_to_typed_detection(tmp_path) -> None:
-    os.environ["_TURKEY_STREAMLIT_CHILD"] = "1"
+def test_unreadable_cached_spectrogram_is_logged_and_drawn_again(
+    tmp_path, monkeypatch, caplog
+) -> None:
+    monkeypatch.setenv("_TURKEY_STREAMLIT_CHILD", "1")
+    _make_project(tmp_path)
+    run_dir = tmp_path / "data" / "_outputs" / "runs" / RUN_ID
+    cached = run_dir / "spectrograms" / "itm_0000.png"
+    cached.mkdir(parents=True)  # a folder exists and cannot be read as bytes
+
+    at = AppTest.from_file(str(APP_PATH), default_timeout=120)
+    at.run()
+    at = _enter(at, tmp_path)
+
+    assert at.exception == []
+    assert at.warning == []
+    assert "Reset canvas" in [b.label for b in at.button]
+    logged = [r for r in caplog.records if str(cached) in r.getMessage()]
+    assert logged
+    assert all(r.exc_info for r in logged)
+
+
+def test_reset_on_a_read_only_label_file_goes_on_and_is_logged(
+    tmp_path, monkeypatch, caplog
+) -> None:
+    monkeypatch.setenv("_TURKEY_STREAMLIT_CHILD", "1")
+    _make_project(tmp_path)
+    labels = tmp_path / "data" / "_outputs" / "review" / "labels"
+    label_file = labels / "tester.csv"
+    label_file.write_text("item_id,regions_json\nitm_0001,[]\n")
+    before = label_file.read_bytes()
+    label_file.chmod(stat.S_IREAD)
+
+    at = AppTest.from_file(str(APP_PATH), default_timeout=120)
+    at.run()
+    at = _enter(at, tmp_path)
+    reset = [b for b in at.button if b.label == "Reset canvas"][0]
+    at = reset.click().run()
+
+    assert at.exception == []
+    assert _header(at) == f"Detection 1 of {N_ITEMS}"
+    assert label_file.read_bytes() == before
+    logged = [r for r in caplog.records if str(label_file) in r.getMessage()]
+    assert logged
+    assert all(r.exc_info for r in logged)
+
+
+def test_goto_jumps_to_typed_detection(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("_TURKEY_STREAMLIT_CHILD", "1")
     _make_project(tmp_path)
     at = AppTest.from_file(str(APP_PATH), default_timeout=120)
     at.run()

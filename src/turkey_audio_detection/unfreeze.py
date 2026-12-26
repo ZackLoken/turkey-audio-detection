@@ -16,6 +16,8 @@ import torch.nn as nn
 
 @dataclass(frozen=True)
 class Phase:
+    """One training phase: what is unfrozen, and its rate, batch and length."""
+
     n_trainable_top_groups: (
         int  # groups unfrozen, counted from the output side
     )
@@ -26,15 +28,19 @@ class Phase:
 
 @dataclass(frozen=True)
 class UnfreezeSchedule:
+    """The training phases in order."""
+
     phases: list[Phase]
 
     def __len__(self) -> int:
+        """Return the number of phases."""
         return len(self.phases)
 
 
 def set_trainable(model: nn.Module, n_top_groups: int) -> int:
     """Unfreeze the top `n_top_groups` layer-groups; freeze the rest.
-    Returns #trainable params.
+
+    Returns the number of trainable parameters.
     """
     groups = model.layer_groups()
     n = len(groups)
@@ -49,6 +55,7 @@ def set_trainable(model: nn.Module, n_top_groups: int) -> int:
 def apply_phase(
     model: nn.Module, schedule: UnfreezeSchedule, phase_idx: int
 ) -> Phase:
+    """Unfreeze the layer-groups of one phase and return that phase."""
     phase = schedule.phases[phase_idx]
     set_trainable(model, phase.n_trainable_top_groups)
     return phase
@@ -57,9 +64,11 @@ def apply_phase(
 def default_schedule(
     n_backbone_groups: int, base_lr: float = 1e-3, base_batch: int = 32
 ) -> UnfreezeSchedule:
-    """Head-first phases, then progressively unfreeze one backbone group
-    at a time, halving LR and batch size each phase (scaled per the
-    owner's recipe)."""
+    """Build the head phase and then one phase per backbone group.
+
+    Each later phase unfreezes one more group and halves the learning rate
+    and the batch size, down to 1e-5 and 4.
+    """
     phases = [
         Phase(
             n_trainable_top_groups=2,

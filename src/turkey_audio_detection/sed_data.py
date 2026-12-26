@@ -25,7 +25,7 @@ import librosa
 import numpy as np
 import pandas as pd
 import torch
-import torch.nn.functional as F  # noqa: N812
+import torch.nn.functional as F
 import torchaudio
 from torch.utils.data import Dataset
 
@@ -51,6 +51,8 @@ SED_AMIN = 1e-10
 
 @dataclass(frozen=True)
 class SedMelParams:
+    """The log-mel and normalization settings, by default BirdSet's."""
+
     sample_rate: int = SED_SR
     n_fft: int = SED_N_FFT
     hop_length: int = SED_HOP
@@ -72,6 +74,7 @@ class LogMelExtractor(torch.nn.Module):
     """
 
     def __init__(self, p: SedMelParams = SedMelParams()) -> None:
+        """Build the spectrogram and mel filters from the parameters."""
         super().__init__()
         self.p = p
         self.spec = torchaudio.transforms.Spectrogram(
@@ -89,6 +92,7 @@ class LogMelExtractor(torch.nn.Module):
     def forward(
         self, waveform: torch.Tensor
     ) -> torch.Tensor:  # (..., samples) -> (..., n_mels, T)
+        """Return the dB log-mel, floored `top_db` below its maximum."""
         power = self.spec(waveform)
         mel = self.melscale(power)
         db = 10.0 * torch.log10(torch.clamp(mel, min=self.p.amin))
@@ -121,8 +125,7 @@ def load_waveform(
 def regions_to_frame_targets(
     regions: list[dict], n_frames: int, p: SedMelParams = SedMelParams()
 ) -> np.ndarray:
-    """Project reviewer boxes onto a (N_CLASSES, n_frames) time-only
-    binary target.
+    """Project reviewer boxes onto a binary (N_CLASSES, n_frames) target.
 
     Each box's [start_s, end_s] becomes 1 across the covered frames of
     its class.
@@ -147,8 +150,7 @@ def regions_to_frame_targets(
 
 
 def downsample_targets(target: np.ndarray, t_out: int) -> np.ndarray:
-    """Max-pool a (C, T) binary target along time to (C, t_out) to match
-    model output.
+    """Max-pool a (C, T) target along time to the model's (C, t_out).
 
     Max-pool preserves presence: a pooled frame is positive if any
     source frame is.
@@ -163,9 +165,9 @@ def downsample_targets(target: np.ndarray, t_out: int) -> np.ndarray:
 
 
 class FrameSedDataset(Dataset):
-    """Labeled clips -> (log_mel (n_mels,T), frame_target (C,T), weak
-    (C,), item_id).
+    """Labeled clips as model inputs and targets.
 
+    An item is (log_mel (n_mels,T), frame_target (C,T), weak (C,), item_id).
     log_mel is normalized dB (augmentations applied in the dB domain first).
     Augmentations are callables (log_mel_db, target, weak) ->
     (log_mel_db, target, weak).
@@ -178,6 +180,7 @@ class FrameSedDataset(Dataset):
         mel: SedMelParams = SedMelParams(),
         augmentations: Iterable[Callable] = (),
     ) -> None:
+        """Hold the per-clip table; audio is read when an item is asked for."""
         self.table = table.reset_index(drop=True)
         self.clip_duration_s = float(clip_duration_s)
         self.p = mel
@@ -185,9 +188,11 @@ class FrameSedDataset(Dataset):
         self.augmentations = tuple(augmentations)
 
     def __len__(self) -> int:
+        """Return the number of clips."""
         return len(self.table)
 
     def __getitem__(self, idx: int):
+        """Return the tensors and the item ID of one clip."""
         row = self.table.iloc[idx]
         wav = load_waveform(
             str(row["clip_path"]), self.clip_duration_s, self.p.sample_rate

@@ -8,6 +8,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class IndexConfig(BaseModel):
+    """Config for indexing recordings and their sunrise window."""
+
     model_config = ConfigDict(extra="forbid")
 
     deployment_start: date = date(2026, 3, 1)
@@ -20,6 +22,8 @@ class IndexConfig(BaseModel):
 
 
 class BirdNetConfig(BaseModel):
+    """Config for running BirdNET over the indexed recordings."""
+
     model_config = ConfigDict(extra="forbid")
 
     min_confidence: float = Field(default=0.1, ge=0.0, le=1.0)
@@ -29,6 +33,8 @@ class BirdNetConfig(BaseModel):
 
 
 class ClipConfig(BaseModel):
+    """Config for cutting review clips around the detections of a species."""
+
     model_config = ConfigDict(extra="forbid")
 
     clip_duration_s: float = Field(default=3.0, gt=0.0, le=30.0)
@@ -45,7 +51,7 @@ class SedTrainConfig(BaseModel):
     clip_duration_s: float = Field(default=3.0, gt=0.0, le=30.0)
     include_non_consensus: bool = False
 
-    # splits: site-grouped (data/site_map.csv) + optional year holdout
+    # splits, grouped by the sites the map file gives
     site_map_path: str = "data/site_map.csv"
     val_fraction: float = Field(default=0.15, ge=0.0, le=0.5)
     test_fraction: float = Field(default=0.15, ge=0.0, le=0.5)
@@ -77,8 +83,11 @@ class SedTrainConfig(BaseModel):
 
 
 class SedInferConfig(BaseModel):
-    """Config for whole-recording frame-level SED inference (the trained model
-    runs directly over full recordings; BirdNET is not used at inference)."""
+    """Config for whole-recording frame-level SED inference.
+
+    The trained model runs directly over full recordings; BirdNET is not used
+    at inference.
+    """
 
     model_config = ConfigDict(extra="forbid")
 

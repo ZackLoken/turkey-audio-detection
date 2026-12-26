@@ -44,7 +44,7 @@ def test_run_hpo_smoke(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(
         sed_training,
         "default_schedule",
-        lambda **kw: UnfreezeSchedule(
+        lambda **_kw: UnfreezeSchedule(
             [
                 Phase(
                     n_trainable_top_groups=2,

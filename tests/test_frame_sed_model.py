@@ -1,6 +1,4 @@
-"""Tests for the FrameSed model + gradual-unfreeze hooks (offline,
-pretrained=False).
-"""
+"""Offline tests for the FrameSed model and its gradual-unfreeze hooks."""
 
 from __future__ import annotations
 
@@ -29,7 +27,8 @@ def test_forward_shapes_and_target_alignment() -> None:
     x = torch.randn(2, 128, 301)
     with torch.no_grad():
         logits = model(x)
-    assert logits.shape[0] == 2 and logits.shape[1] == 2
+    assert logits.shape[0] == 2
+    assert logits.shape[1] == 2
     t_prime = logits.shape[2]
     assert t_prime > 0
     # targets resample to the model's output stride
@@ -43,7 +42,8 @@ def test_accepts_4d_input() -> None:
     model = _model().eval()
     with torch.no_grad():
         logits = model(torch.randn(1, 1, 128, 301))
-    assert logits.shape[0] == 1 and logits.shape[1] == 2
+    assert logits.shape[0] == 1
+    assert logits.shape[1] == 2
 
 
 def test_backward_flows() -> None:
@@ -59,7 +59,8 @@ def test_tcn_head() -> None:
     model = _model(temporal="tcn").eval()
     with torch.no_grad():
         logits = model(torch.randn(1, 128, 301))
-    assert logits.shape[0] == 1 and logits.shape[1] == 2
+    assert logits.shape[0] == 1
+    assert logits.shape[1] == 2
 
 
 def test_time_downsample_factor() -> None:

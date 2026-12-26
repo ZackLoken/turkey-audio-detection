@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 import zoneinfo
 from datetime import datetime
@@ -22,6 +23,8 @@ from turkey_audio_detection.ids import make_detection_id, make_item_id
 from turkey_audio_detection.layout import RunLayout, find_aru_dirs
 from turkey_audio_detection.spectrogram_render import save_canvas_spectrogram
 
+logger = logging.getLogger(__name__)
+
 FILENAME_PATTERN = re.compile(r"^(\w+)_(\d{8})_(\d{6})\.wav$", re.IGNORECASE)
 
 
@@ -35,6 +38,13 @@ def _safe_float(value: Any) -> float:
 def stage_index_data(
     layout: RunLayout, cfg: IndexConfig
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Index the ARU recordings and quarantine the ones it leaves out.
+
+    A recording whose name does not match the pattern, or that is dated before
+    the deployment start, goes to the quarantine table with its reason. An
+    indexed one gets its minutes from sunrise and whether it lies in the prime
+    window. Writes both tables and returns them.
+    """
     records: list[dict] = []
     quarantine: list[dict] = []
 
@@ -244,6 +254,11 @@ def stage_run_birdnet(layout: RunLayout, cfg: BirdNetConfig) -> pd.DataFrame:
             )
             recording.analyze()
         except Exception as exc:
+            logger.exception(
+                "BirdNET cannot analyze %s; the error goes to %s",
+                audio_path,
+                errors_path,
+            )
             errors.append({"filepath": audio_path, "error": str(exc)})
             processed_filepaths.add(audio_path)
             _checkpoint()
@@ -317,6 +332,10 @@ def _extract_clip(
 
 
 def stage_extract_clips(layout: RunLayout, cfg: ClipConfig) -> pd.DataFrame:
+    """Cut a clip around each detection of the species and queue it for review.
+
+    Clips that already exist are kept. Writes review_queue.csv and returns it.
+    """
     detections_path = layout.birdnet_dir / "detections_normalized.csv"
     if not detections_path.exists():
         raise FileNotFoundError(f"Missing detections CSV: {detections_path}")
@@ -412,8 +431,7 @@ def stage_extract_clips(layout: RunLayout, cfg: ClipConfig) -> pd.DataFrame:
 
 
 def stage_cache_spectrograms(layout: RunLayout, force: bool = False) -> dict:
-    """Pre-render the canvas-band spectrogram PNG for every clip in the
-    review queue.
+    """Render the canvas-band spectrogram PNG of every clip in the queue.
 
     Idempotent by default: skips PNGs that already exist. Pass force=True
     to overwrite.
@@ -464,6 +482,7 @@ def stage_cache_spectrograms(layout: RunLayout, force: bool = False) -> dict:
 def stage_config_snapshot(
     index: IndexConfig, birdnet: BirdNetConfig, clips: ClipConfig
 ) -> dict:
+    """Return the settings of the three stages as one JSON-ready dict."""
     return {
         "index": index.model_dump(mode="json"),
         "birdnet": birdnet.model_dump(mode="json"),

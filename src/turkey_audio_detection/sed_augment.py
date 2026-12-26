@@ -1,12 +1,10 @@
-"""Frame-level SED augmentations: operate on (log_mel_db, target(C,T),
-weak(C,)).
+"""Frame-level SED augmentations.
 
 Each augmentation is a callable
   (log_mel_db (n_mels,T), target (C,T), weak (C,)) -> same shapes,
-applied in the dB domain before normalization. Pure-functional + unit-testable.
+applied in the dB domain before normalization.
 
-Mixup and BackgroundMix blend in LINEAR POWER (the legacy `augment.py` Mixup
-blended in dB, which is acoustically wrong; fixed here).
+Mixup and BackgroundMix blend in linear power.
 """
 
 from __future__ import annotations
@@ -20,8 +18,9 @@ _AMIN = 1e-10
 
 @dataclass
 class SpecAugment:
-    """Mask random time/frequency strips. Time masks also zero the
-    (C,T) target.
+    """Mask random time and frequency strips.
+
+    Time masks also zero the (C,T) target.
     """
 
     time_mask_width: int = 30
@@ -36,6 +35,7 @@ class SpecAugment:
     def __call__(
         self, log_mel: np.ndarray, target: np.ndarray, weak: np.ndarray
     ):
+        """Return masked copies of the log-mel and target, and weak as is."""
         n_mels, n_frames = log_mel.shape
         out = log_mel.copy()
         tgt = target.copy()
@@ -70,24 +70,25 @@ class SpecAugment:
 
 @dataclass
 class Mixup:
-    """Blend two samples in linear power. Provide the partner via
-    set_partner().
-    """
+    """Blend a sample in linear power with the one `set_partner` gave."""
 
     alpha: float = 0.4
     rng: np.random.Generator = field(default_factory=np.random.default_rng)
 
     def __post_init__(self) -> None:
+        """Start with no partner."""
         self._partner: tuple[np.ndarray, np.ndarray, np.ndarray] | None = None
 
     def set_partner(
         self, partner: tuple[np.ndarray, np.ndarray, np.ndarray] | None
     ) -> None:
+        """Set the (log_mel_db, target, weak) to blend with, or None."""
         self._partner = partner
 
     def __call__(
         self, log_mel: np.ndarray, target: np.ndarray, weak: np.ndarray
     ):
+        """Return the blend, or the inputs without a partner of their shape."""
         if self._partner is None or self.alpha <= 0:
             return log_mel, target, weak
         p_mel, p_tgt, p_weak = self._partner
@@ -110,22 +111,23 @@ class Mixup:
 
 @dataclass
 class BackgroundMix:
-    """Add a scaled background dB log-mel at a random SNR
-    (linear-power domain).
-    """
+    """Add a background log-mel in linear power, scaled by a random SNR."""
 
     snr_db_range: tuple[float, float] = (5.0, 25.0)
     rng: np.random.Generator = field(default_factory=np.random.default_rng)
 
     def __post_init__(self) -> None:
+        """Start with no background."""
         self._background: np.ndarray | None = None
 
     def set_background(self, background_log_mel: np.ndarray | None) -> None:
+        """Set the dB log-mel to add, or None."""
         self._background = background_log_mel
 
     def __call__(
         self, log_mel: np.ndarray, target: np.ndarray, weak: np.ndarray
     ):
+        """Return the mix, or the inputs without a background of their shape."""
         if self._background is None or self._background.shape != log_mel.shape:
             return log_mel, target, weak
         snr_db = float(self.rng.uniform(*self.snr_db_range))

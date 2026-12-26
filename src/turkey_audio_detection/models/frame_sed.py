@@ -47,6 +47,8 @@ class _TCN(nn.Module):
 
 
 class FrameSed(nn.Module):
+    """ConvNeXt frontend, temporal head and per-frame linear classifier."""
+
     def __init__(
         self,
         n_classes: int = 2,
@@ -59,6 +61,7 @@ class FrameSed(nn.Module):
         pretrained: bool = True,
         config_dict: dict | None = None,
     ) -> None:
+        """Build the frontend and a "bigru" or "tcn" temporal head."""
         super().__init__()
         self.backbone = ConvNextBackbone(
             checkpoint=checkpoint,
@@ -101,9 +104,7 @@ class FrameSed(nn.Module):
         return logits.transpose(1, 2)  # (B, n_classes, T')
 
     def layer_groups(self) -> list[tuple[str, nn.Module]]:
-        """Ordered (name, module) from input to output, for gradual
-        unfreezing.
-        """
+        """Return (name, module) from input to output for gradual unfreezing."""
         groups = list(self.backbone.stage_groups())
         groups.append(("temporal", self.temporal))
         groups.append(("classifier", self.classifier))

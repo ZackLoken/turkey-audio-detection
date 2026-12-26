@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -25,6 +26,8 @@ from turkey_audio_detection.spectrogram_render import (
     data_area_bounds,
     render_canvas_spectrogram,
 )
+
+logger = logging.getLogger(__name__)
 
 # Custom canvas component - replaces unmaintained streamlit-drawable-canvas;
 # can't render background images under Streamlit 1.30+ with monkey-patches.
@@ -56,9 +59,11 @@ def turkey_canvas(
     fmax_hz: float,
     key: str,
 ) -> dict:
-    """Audio control + active-label toggle + Other-birds/Unsure checkboxes +
-    spectrogram canvas + drawn-rectangle state, all in one Streamlit component
-    iframe. Returns a dict:
+    """Show the clip's labeling component and return its state.
+
+    The audio control, the active-label toggle, the Other-birds and Unsure
+    checkboxes and the spectrogram canvas with its drawn rectangles share one
+    Streamlit component iframe. Returns a dict:
         {
           "rectangles": [{left, top, width, height, stroke, label}, ...],
           "activeLabel": "Tom" | "Hen",
@@ -207,7 +212,9 @@ def _current_queue_index(
 
 
 def _cached_spectrogram_path(clip_path: Path, item_id: str) -> Path:
-    """`data/_outputs/runs/<run_id>/clips/<item_id>.wav` →
+    """Return where the pre-rendered spectrogram of a clip is kept.
+
+    `data/_outputs/runs/<run_id>/clips/<item_id>.wav` →
     `data/_outputs/runs/<run_id>/spectrograms/<item_id>.png`.
     """
     return clip_path.parent.parent / "spectrograms" / f"{item_id}.png"
@@ -232,14 +239,24 @@ def _spectrogram_pil_for_clip(
             img = Image.open(_io.BytesIO(data))
             img.load()
             return img.convert("RGB")
-        except Exception:
-            pass
+        except (
+            OSError,
+            SyntaxError,
+            ValueError,
+            Image.DecompressionBombError,
+        ):
+            logger.warning(
+                "Cannot read the cached spectrogram %s; drawing it again",
+                cached,
+                exc_info=True,
+            )
     return _spectrogram_for_canvas(str(clip_path), CANVAS_WIDTH, CANVAS_HEIGHT)
 
 
 def _spectrogram_png_b64_for_clip(clip_path: Path, item_id: str) -> str:
-    """Return base64-PNG of the clip's canvas-band spectrogram for
-    embedding as a `data:image/png;base64,...` URL in the custom canvas
+    """Return the clip's canvas-band spectrogram as base64-encoded PNG.
+
+    The text fits a `data:image/png;base64,...` URL in the custom canvas
     component. Reads the pre-rendered PNG cache as raw bytes when present
     (fast, no PIL re-encode).
     """
@@ -249,8 +266,12 @@ def _spectrogram_png_b64_for_clip(clip_path: Path, item_id: str) -> str:
     if cached.exists():
         try:
             return _b64.b64encode(cached.read_bytes()).decode()
-        except Exception:
-            pass
+        except OSError:
+            logger.warning(
+                "Cannot read the cached spectrogram %s; drawing it again",
+                cached,
+                exc_info=True,
+            )
     pil = _spectrogram_for_canvas(str(clip_path), CANVAS_WIDTH, CANVAS_HEIGHT)
     if pil is None:
         return ""
@@ -279,8 +300,7 @@ def pixel_y_to_hz(
     fmax_hz: float,
     canvas_w: int = CANVAS_WIDTH,
 ) -> float:
-    """Convert a canvas pixel-y to Hz on the mel scale, clipped to the data
-    area.
+    """Convert a canvas pixel-y, clipped to the data area, to Hz (mel scale).
 
     The spectrogram leaves a margin at the bottom (and a thin top margin in
     some configurations) for axis labels. Pixel-y values inside the margin
@@ -326,8 +346,7 @@ def rect_to_region(
     fmax_hz: float,
     snap_freq: bool,
 ) -> dict | None:
-    """Convert one drawable-canvas rect into a region dict, or None if
-    degenerate.
+    """Convert one canvas rect into a region dict, or None if degenerate.
 
     Rectangles are clipped to the spectrogram data area so any portion the
     reviewer draws into the axis-label margins is discarded before computing
@@ -410,12 +429,12 @@ def region_to_rect(
     fmin_hz: float,
     fmax_hz: float,
 ) -> dict:
-    """Build a rect dict (`left`, `top`, `width`, `height`, `stroke`) for the
-    custom canvas's `initial_rects` payload.
+    """Build the rect dict that draws a region on the custom canvas.
 
-    Region coords are expressed in (time, Hz); the rect is positioned
-    inside the spectrogram data area so it lines up with the underlying
-    image.
+    It holds `left`, `top`, `width`, `height` and `stroke` for the canvas's
+    `initial_rects` payload. Region coords are expressed in (time, Hz); the
+    rect is positioned inside the spectrogram data area so it lines up with
+    the underlying image.
     """
     data_left, _, data_right, _ = data_area_bounds(canvas_w, canvas_h)
     data_w = data_right - data_left
@@ -448,8 +467,7 @@ def region_to_rect(
 
 
 def derive_presence(regions: list[dict]) -> tuple[int, int]:
-    """Return (tom_present, hen_present) booleans derived from a region
-    list."""
+    """Return (tom_present, hen_present) as 0 or 1 from a region list."""
     tom = int(any(r.get("label") == "Tom" for r in regions))
     hen = int(any(r.get("label") == "Hen" for r in regions))
     return tom, hen
@@ -504,8 +522,7 @@ def _inject_css() -> None:
 
 
 def _launch_via_streamlit() -> None:
-    """Re-launch this module via `streamlit run` when called as a
-    console script."""
+    """Run this module under `streamlit run` and exit with its status."""
     import os
     import subprocess
     import sys
@@ -529,8 +546,7 @@ def _launch_via_streamlit() -> None:
 
 
 def main() -> None:
-    """Entry point: re-launches via streamlit when called as a console
-    script."""
+    """Show the review app, starting Streamlit first from a console script."""
     import os
 
     # _TURKEY_STREAMLIT_CHILD is set by _launch_via_streamlit() so Streamlit
@@ -877,8 +893,12 @@ def main() -> None:
                 if "item_id" in df_lbl.columns and not df_lbl.empty:
                     df_lbl = df_lbl[df_lbl["item_id"].astype(str) != _item_id]
                     df_lbl.to_csv(labels_path, index=False)
-            except Exception:
-                pass
+            except (OSError, ValueError):
+                logger.exception(
+                    "Cannot remove the saved labels of %s from %s",
+                    _item_id,
+                    labels_path,
+                )
         st.session_state[_reset_key] = True
         st.session_state[f"canvas_nonce_{_item_id}"] = nonce + 1
         st.rerun()

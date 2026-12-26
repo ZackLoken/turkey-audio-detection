@@ -1,7 +1,6 @@
-"""Single-stage frame-level SED training (ConvNeXt-BirdSet, gradual
-unfreezing).
+"""Single-stage frame-level SED training of a ConvNeXt-BirdSet model.
 
-Pipeline: build a per-clip table -> site/year split -> FrameSedDataset ->
+Pipeline: build a per-clip table -> site split -> FrameSedDataset ->
 phase loop that progressively unfreezes backbone groups (scaling LR/batch per
 phase, with early stopping). Loss is per-frame focal (or BCE). Checkpoint
 selects
@@ -19,10 +18,10 @@ import numpy as np
 import pandas as pd
 import torch
 import torch.nn as nn
-import torch.nn.functional as F  # noqa: N812
+import torch.nn.functional as F
 from torch.utils.data import DataLoader
 
-from turkey_audio_detection import __version__ as _PKG_VERSION  # noqa: N812
+from turkey_audio_detection import __version__
 from turkey_audio_detection.config import SedTrainConfig
 from turkey_audio_detection.dataset import CLASS_INDEX, N_CLASSES
 from turkey_audio_detection.layout import model_dir
@@ -53,6 +52,7 @@ class FocalLoss(nn.Module):
     """Per-frame binary focal loss for multi-label (Tom/Hen) targets."""
 
     def __init__(self, gamma: float = 2.0, pos_weight: float = 1.0) -> None:
+        """Set the focusing exponent and the weight of positive frames."""
         super().__init__()
         self.gamma = float(gamma)
         self.pos_weight = float(pos_weight)
@@ -60,6 +60,7 @@ class FocalLoss(nn.Module):
     def forward(
         self, logits: torch.Tensor, targets: torch.Tensor
     ) -> torch.Tensor:
+        """Return the mean focal loss over frames, classes and batch."""
         pw = torch.tensor(
             self.pos_weight, device=logits.device, dtype=logits.dtype
         )
@@ -72,9 +73,7 @@ class FocalLoss(nn.Module):
 
 
 def site_split(table: pd.DataFrame, cfg: SedTrainConfig) -> pd.DataFrame:
-    """Assign train/val/test by SITE so no site appears in two splits
-    (leave-site-out).
-    """
+    """Assign train, val or test by site, so no site is in two splits."""
     out = table.copy()
     if "site_id" not in out.columns:
         out["site_id"] = out.get(
@@ -143,8 +142,9 @@ def _batch_mixup(
     p: SedMelParams,
     rng,
 ):
-    """Linear-power mixup at batch level (de-normalize -> dB -> blend ->
-    re-normalize).
+    """Blend each sample with another of the batch in linear power.
+
+    De-normalize -> dB -> blend -> re-normalize.
     """
     if alpha <= 0 or log_mel.shape[0] < 2:
         return log_mel, target
@@ -216,8 +216,9 @@ def _run_epoch(
 def train_sed_from_table(
     table: pd.DataFrame, cfg: SedTrainConfig, project_root: Path
 ) -> dict:
-    """Core trainer given a pre-built per-clip table (testable without
-    the pipeline).
+    """Train on a per-clip table and write the model's folder.
+
+    Returns the model ID, the best score and the clips in each split.
     """
     _seed_everything(cfg.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -228,7 +229,7 @@ def train_sed_from_table(
     train_df = table[table["split"] == "train"].reset_index(drop=True)
     val_df = table[table["split"] == "val"].reset_index(drop=True)
     if train_df.empty:
-        raise RuntimeError("Training split is empty after site/year split.")
+        raise RuntimeError("Training split is empty after site split.")
 
     mel = SedMelParams()
     aug = (
@@ -379,7 +380,7 @@ def train_sed_from_table(
             "backbone_config": model.backbone.convnext_config,
             "thresholds": {name: 0.5 for name in CLASS_INDEX},
             "best": best_meta,
-            "package_version": _PKG_VERSION,
+            "package_version": __version__,
         },
         ckpt_path,
     )

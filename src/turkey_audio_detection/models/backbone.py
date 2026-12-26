@@ -18,6 +18,8 @@ DEFAULT_CHECKPOINT = "DBD-research-group/ConvNeXT-Base-BirdSet-XCL"
 
 
 class ConvNextBackbone(nn.Module):
+    """The embeddings and first stages of a ConvNeXt, as a feature extractor."""
+
     def __init__(
         self,
         checkpoint: str = DEFAULT_CHECKPOINT,
@@ -25,6 +27,11 @@ class ConvNextBackbone(nn.Module):
         pretrained: bool = True,
         config_dict: dict | None = None,
     ) -> None:
+        """Load the checkpoint, or build random weights without a download.
+
+        Unpretrained, the architecture is `config_dict` where given, else the
+        ConvNeXt default with one channel.
+        """
         super().__init__()
         from transformers import ConvNextConfig, ConvNextForImageClassification
 
@@ -66,9 +73,7 @@ class ConvNextBackbone(nn.Module):
         return x
 
     def stage_groups(self) -> list[tuple[str, nn.Module]]:
-        """Ordered (name, module) from input to output, for gradual
-        unfreezing.
-        """
+        """Return (name, module) from input to output for gradual unfreezing."""
         groups: list[tuple[str, nn.Module]] = [("embeddings", self.embeddings)]
         for i, st in enumerate(self.stages):
             groups.append((f"stage{i}", st))

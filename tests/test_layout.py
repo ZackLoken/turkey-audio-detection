@@ -7,7 +7,7 @@ from turkey_audio_detection.layout import RunLayout, validate_project_layout
 
 def test_validate_project_layout_requires_aru_dirs(tmp_path: Path) -> None:
     (tmp_path / "data").mkdir(parents=True, exist_ok=True)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"data/ARU_\* folders"):
         validate_project_layout(tmp_path)
 
 

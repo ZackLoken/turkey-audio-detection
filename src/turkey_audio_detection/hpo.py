@@ -59,6 +59,7 @@ def objective(
     base_cfg: SedTrainConfig,
     iou: float = 0.3,
 ) -> float:
+    """Train one trial and return its mean event F1 on the validation split."""
     cfg = suggest_config(trial, base_cfg)
     cfg = cfg.model_copy(update={"model_id": f"hpo_trial_{trial.number}"})
     train_sed_from_table(table, cfg, project_root)
@@ -91,8 +92,9 @@ def run_hpo(
     study_name: str = "sed_hpo",
     iou: float = 0.3,
 ) -> optuna.Study:
-    """Run (or resume) an Optuna study; returns the study (best params on
-    study.best_params).
+    """Run or resume an Optuna study and return it.
+
+    The best parameters are in `study.best_params`.
     """
     optuna.logging.set_verbosity(optuna.logging.WARNING)
     storage_url = f"sqlite:///{Path(storage).as_posix()}" if storage else None

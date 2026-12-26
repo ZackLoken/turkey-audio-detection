@@ -7,12 +7,15 @@ streamlit / drawable-canvas import graph.
 from __future__ import annotations
 
 import io
+import logging
 from pathlib import Path
 
 import librosa
 import librosa.display
 import matplotlib.pyplot as plt
 from PIL import Image
+
+logger = logging.getLogger(__name__)
 
 # Spectrogram band shown in the reviewer canvas.
 # 50 Hz – 14 kHz covers the full audible range birds use (Wild Turkey calls
@@ -44,9 +47,10 @@ _BG = "#0e1117"  # matches Streamlit dark theme background
 def data_area_bounds(
     canvas_w: int, canvas_h: int
 ) -> tuple[float, float, float, float]:
-    """Pixel bounds (left, top, right, bottom) of the spectrogram data area
-    inside a (canvas_w, canvas_h) image. Anything outside this area is axis
-    chrome."""
+    """Return the pixel bounds (left, top, right, bottom) of the data area.
+
+    They lie inside a (canvas_w, canvas_h) image; the rest is axis labels.
+    """
     return (
         canvas_w * DATA_LEFT_FRAC,
         canvas_h * (1.0 - DATA_TOP_FRAC),
@@ -64,6 +68,9 @@ def render_canvas_spectrogram(
     try:
         y, sr = librosa.load(str(audio_path), sr=CANVAS_SR, mono=True)
     except Exception:
+        logger.exception(
+            "Cannot read the clip %s; it gets no spectrogram", audio_path
+        )
         return None
     if y.size == 0:
         return None

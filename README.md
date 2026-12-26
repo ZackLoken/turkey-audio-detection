@@ -6,7 +6,7 @@ The labeling stage produces a reviewed dataset of time–frequency regions on ea
 
 ## Data layout
 
-Place raw audio under `data/ARU_<id>/` inside your project root. WAV files must follow the naming convention `<device_id>_YYYYMMDD_HHMMSS.wav` (e.g. `2MA09358_20260304_051500.wav`). Files that don't match are quarantined rather than crashing the pipeline.
+Place raw audio under `data/ARU_<id>/` inside your project root. WAV files must follow the naming convention `<device_id>_YYYYMMDD_HHMMSS.wav` (e.g. `2MA09358_20260304_051500.wav`). A file whose name doesn't match, or that is dated before `--deployment-start` (2026-03-01 by default), is left out of the run and listed with the reason in `data/_outputs/runs/<run_id>/index/quarantine_filenames.csv`. A name that matches but holds an impossible date or time stops the indexing with an error.
 
 All generated outputs are written under `data/_outputs/` and are excluded from version control.
 
@@ -32,7 +32,7 @@ Requirements: Git for Windows, Anaconda or Miniconda.
    ```
 
 2. Create and activate the conda environment, which installs the package
-   along with CUDA PyTorch, TensorFlow and ffmpeg:
+   along with PyTorch, TensorFlow and ffmpeg:
 
    ```
    conda env create -f gobbler.yml
@@ -53,7 +53,7 @@ Processing thousands of files takes a while. Add `--prime-window-only` to restri
 python -m turkey_audio_detection.cli run-all --project-root "C:\path\to\your\project" --prime-window-only
 ```
 
-The pipeline prints a `run_id` (e.g. `run_20260424T205153Z`) when it finishes, note it, whoever reviews the clips will need it. TensorFlow and BirdNET print verbose startup messages to the console; these are normal. A progress bar shows per-file status while BirdNET is running.
+The pipeline prints a `run_id` (e.g. `run_20260424T205153Z`) when it finishes; the review app and the later stages take it as input. TensorFlow and BirdNET print verbose startup messages to the console; these are normal. A progress bar shows per-file status while BirdNET is running.
 
 Individual stages can also be run one at a time; see [Stage-by-stage CLI usage](#stage-by-stage-cli-usage).
 
@@ -61,13 +61,13 @@ Troubleshooting: if `birdnetlib` fails to import, confirm ffmpeg is on your PATH
 
 ## Review candidate clips
 
-Once you have the project's `data\` folder and a `run_id` from whoever ran BirdNET, launch the app:
+The app needs a project's `data\` folder with at least one finished run:
 
 ```
 python -m turkey_audio_detection.app
 ```
 
-In the sidebar, set `Project root` to the folder containing that `data\` folder and press Enter. `Run ID` then becomes a dropdown listing every run found under `data\_outputs\runs\`; pick the one you were given. Add a reviewer name, then for each clip draw rectangles on the spectrogram around any Tom or Hen calls (switch the active-label radio between Tom and Hen as needed), tick `Other birds present` / `Unsure` when relevant, and click `Save & Next`. See the [Review app](#review-app) section below for details.
+In the sidebar, set `Project root` to the folder containing that `data\` folder and press Enter. `Run ID` then becomes a dropdown listing every run found under `data\_outputs\runs\`; pick the one to review. Add a reviewer name, then for each clip draw rectangles on the spectrogram around any Tom or Hen calls (switch the active-label radio between Tom and Hen as needed), tick `Other birds present` / `Unsure` when relevant, and click `Save & Next`. See the [Review app](#review-app) section below for details.
 
 Troubleshooting: if audio playback is silent, check that your WAV files are readable: `python -c "import soundfile; print(soundfile.info('yourfile.wav'))"`
 
@@ -108,13 +108,13 @@ python -m turkey_audio_detection.app
   - Click an existing rectangle to replay its band-limited audio; double-click to delete it
   - Tick `Other birds present` when any non-turkey bird is audible in the clip
   - Tick `Unsure` when you can't reliably tell whether a turkey is in the clip; these rows are excluded from agreement stats by default
-- `Save & Next` writes one row to `data/_outputs/review/labels/<reviewer_id>.csv` and advances. Saving on an empty canvas creates an explicit "no turkey" label. `Previous` revisits a labeled clip (regions re-render so you can edit them). `Reset canvas` clears drawings and removes any saved snapshot for the clip so it becomes unlabeled again. `Jump to first unlabeled` seeks to the next clip without a saved snapshot. Go to # jumps to a typed detection number, so a queue can be split into ranges across annotators.
+- `Save & Next` writes one row to `data/_outputs/review/labels/<reviewer_id>.csv` and advances. Saving on an empty canvas creates an explicit "no turkey" label. `Previous` revisits a labeled clip (regions re-render so you can edit them). `Reset canvas` clears drawings and removes any saved snapshot for the clip so it becomes unlabeled again. `Jump to first unlabeled` seeks to the next clip without a saved snapshot. `Go to #` jumps to a typed detection number.
 - Each CSV row contains: `item_id, detection_id, reviewer_id, reviewer_name, regions_json, other_birds_present, unsure, tom_present, hen_present, label_timestamp_utc, session_id`. `regions_json` is a JSON list of `{start_s, end_s, freq_min_hz, freq_max_hz, label}` objects; `tom_present` / `hen_present` are denormalized for cheap filtering.
-- Run `adjudicate` after two reviewers finish to get pairwise Cohen's kappa per attribute (`tom_present` and `hen_present`) and a disagreements export tagged by attribute.
+- With the label files of two or more reviewers, `adjudicate` gives pairwise Cohen's kappa per attribute (`tom_present` and `hen_present`) and a disagreements export tagged by attribute.
 
 ## Training, evaluation, and classification
 
-Once reviewers have produced labeled clips, train the frame-level sound-event-detection (SED) model, evaluate it, and run it over full recordings. Training and inference run in PyTorch on CUDA; the first run downloads the BirdSet ConvNeXt weights (~390 MB) to the Hugging Face cache.
+With labeled clips, train the frame-level sound-event-detection (SED) model, evaluate it, and run it over full recordings. All three run in PyTorch on a CUDA GPU where one is available, and on the CPU otherwise; the first training run downloads the BirdSet ConvNeXt weights (~390 MB) to the Hugging Face cache.
 
 First, copy `site_map.example.csv` to `data/site_map.csv` and fill in one `aru_id,site_id` row per ARU so train/val/test split by site (unmapped ARUs fall back to one-site-per-ARU). `data/` is gitignored, so your populated map stays local and is never overwritten by updates.
 
@@ -139,7 +139,7 @@ python -m turkey_audio_detection.cli classify --project-root . --model-id <model
 
 ### Outputs
 
-- `data/_outputs/models/<model_id>/checkpoint.pt`: best-validation model state + config + mel params + per-class thresholds
+- `data/_outputs/models/<model_id>/checkpoint.pt`: best-validation model state + config + mel params + a threshold per class, which training sets to 0.5
 - `data/_outputs/models/<model_id>/train_metrics.csv`: per-phase/epoch loss + frame-level precision/recall/F1
 - `data/_outputs/models/<model_id>/splits.csv`: train/val/test assignment with `site_id`
 - `data/_outputs/models/<model_id>/eval.csv`: event-level metrics (IoU sweep) + segment F1
@@ -152,7 +152,7 @@ python -m turkey_audio_detection.cli classify --project-root . --model-id <model
 - Backbone: [`DBD-research-group/ConvNeXT-Base-BirdSet-XCL`](https://huggingface.co/DBD-research-group/ConvNeXT-Base-BirdSet-XCL) (bird-pretrained); the first two stages are tapped (~80 ms/frame) and the deeper stages dropped; gradually unfrozen during fine-tuning
 - Head: collapse frequency → BiGRU (or TCN) temporal head → per-frame Tom/Hen sigmoid logits
 - Loss: per-frame focal (or BCE) on time-projected box targets; rejected candidates (no turkey) become all-zero negatives
-- Inference: the trained model slides over the full recording → average overlapping per-frame probs → per-class threshold → group frames into events → counts
-- Augmentation: SpecAugment + linear-power Mixup / background-mix
+- Inference: the trained model slides over the full recording → average overlapping per-frame probs → the checkpoint's threshold for each class (0.5) → group frames into events → counts
+- Augmentation: SpecAugment, unless `--no-specaugment` is given; linear-power mixup within a batch where `--mixup-alpha` is above 0 (default 0, no mixup)
 
 Splits & aggregation: `train` groups train/val/test by site (leave-site-out). By default only consensus clips are used; pass `--include-non-consensus` to include disagreement-flagged clips.

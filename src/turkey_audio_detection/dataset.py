@@ -16,9 +16,7 @@ N_CLASSES = len(CLASS_INDEX)
 
 
 def parse_regions(regions_json: object) -> list[dict]:
-    """Parse a regions_json cell into a list of region dicts (tolerant of
-    NaN/blank).
-    """
+    """Parse a regions_json cell into region dicts, none from NaN or blank."""
     if regions_json is None:
         return []
     if isinstance(regions_json, float) and np.isnan(regions_json):
