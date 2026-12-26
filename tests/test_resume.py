@@ -159,6 +159,50 @@ def test_run_birdnet_resumes_after_interruption(
     assert len(out_df) == 4
 
 
+def test_birdnet_logs_a_file_it_cannot_analyze_and_goes_on(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    import birdnetlib
+    import birdnetlib.analyzer
+
+    layout = RunLayout.from_project_root(tmp_path, "run_20260424T010101Z")
+    layout.ensure_dirs()
+    damaged, good = str(tmp_path / "damaged.wav"), str(tmp_path / "good.wav")
+    pd.DataFrame(
+        {"aru_id": ["ARU_01"] * 2, "filepath": [damaged, good]}
+    ).to_csv(layout.index_dir / "file_index.csv", index=False)
+    detection = {
+        "start_time": 1.0,
+        "end_time": 2.0,
+        "common_name": "Wild Turkey",
+        "scientific_name": "Meleagris gallopavo",
+        "confidence": 0.9,
+    }
+    fake = _make_fake_recording_cls({good: [detection]}, crash_on_path="never")
+
+    class _FailsOnDamaged(fake):
+        def analyze(self) -> None:
+            if self.audio_path == damaged:
+                raise ValueError("cannot decode")
+            super().analyze()
+
+    monkeypatch.setattr(birdnetlib.analyzer, "Analyzer", _FakeAnalyzer)
+    monkeypatch.setattr(birdnetlib, "Recording", _FailsOnDamaged)
+
+    out_df = stage_run_birdnet(layout, BirdNetConfig())
+
+    assert out_df["audio_path"].tolist() == [good]
+    errors = pd.read_csv(layout.birdnet_dir / "birdnet_errors.csv")
+    assert errors.to_dict("records") == [
+        {"filepath": damaged, "error": "cannot decode"}
+    ]
+    logged = [r for r in caplog.records if damaged in r.getMessage()]
+    assert logged
+    assert all(r.exc_info for r in logged)
+
+
 def test_label_append_only_latest_wins_on_duplicate(tmp_path: Path) -> None:
     """Appending a second snapshot for the same item_id must preserve both
     raw rows but latest-by-timestamp must resolve to the most recent

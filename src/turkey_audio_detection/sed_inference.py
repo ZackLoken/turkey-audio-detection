@@ -14,12 +14,12 @@ and aggregated to presence + counts per site/day.
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 import librosa
 import numpy as np
 import pandas as pd
-import soundfile as sf  # noqa: F401  (kept for parity with other stages / future use)
 import torch
 
 from turkey_audio_detection.config import SedInferConfig
@@ -38,6 +38,7 @@ from turkey_audio_detection.sed_data import (
 )
 from turkey_audio_detection.sites import attach_site, load_site_map
 
+logger = logging.getLogger(__name__)
 _INDEX_TO_CLASS = {v: k for k, v in CLASS_INDEX.items()}
 
 
@@ -184,6 +185,9 @@ def infer_recording(
     try:
         y, _ = librosa.load(str(audio_path), sr=mel.sample_rate, mono=True)
     except Exception:
+        logger.exception(
+            "Cannot read the recording %s; it gets no events", audio_path
+        )
         return pd.DataFrame()
     if y.size == 0:
         return pd.DataFrame()

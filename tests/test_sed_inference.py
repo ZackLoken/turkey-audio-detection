@@ -8,12 +8,14 @@ import soundfile as sf
 import torch
 
 from turkey_audio_detection.config import SedInferConfig
+from turkey_audio_detection.layout import inference_dir, model_dir
 from turkey_audio_detection.models.frame_sed import FrameSed
 from turkey_audio_detection.sed_data import LogMelExtractor, SedMelParams
 from turkey_audio_detection.sed_inference import (
     aggregate_counts,
     frames_to_events,
     infer_recording,
+    infer_sed,
     load_sed_model,
     stitch_windows,
 )
@@ -206,3 +208,42 @@ def test_infer_recording_end_to_end(tmp_path) -> None:
     assert (events["start_time_s"] >= 0).all()
     assert (events["end_time_s"] <= 6.1).all()
     assert set(events["sex"]).issubset({"Tom", "Hen"})
+
+
+def test_infer_sed_logs_an_unreadable_recording_and_goes_on(
+    tmp_path, caplog
+) -> None:
+    model = FrameSed(
+        n_classes=2, n_stages=2, hidden_size=16, n_layers=1, pretrained=False
+    )
+    checkpoint = model_dir(tmp_path, "m") / "checkpoint.pt"
+    checkpoint.parent.mkdir(parents=True)
+    torch.save(
+        {
+            "config": {"n_stages": 2, "hidden_size": 16, "n_layers": 1},
+            "model_state": model.state_dict(),
+            "time_downsample": 8,
+            "thresholds": {"Tom": 0.0, "Hen": 0.0},
+        },
+        checkpoint,
+    )
+    aru_dir = tmp_path / "data" / "ARU_01"
+    aru_dir.mkdir(parents=True)
+    damaged = aru_dir / "2MA_20260401_050000.wav"
+    damaged.write_bytes(b"not audio")
+    good = aru_dir / "2MA_20260401_060000.wav"
+    sf.write(str(good), np.full(3 * 32000, 0.1, dtype=np.float32), 32000)
+
+    result = infer_sed(
+        SedInferConfig(model_id="m", inference_id="inf_1"), tmp_path
+    )
+
+    assert result["n_files"] == 2
+    out_dir = inference_dir(tmp_path, "inf_1")
+    summary = pd.read_csv(out_dir / "summary.csv")
+    n_events = dict(zip(summary["audio_path"], summary["n_events"]))
+    assert n_events[str(damaged)] == 0
+    assert n_events[str(good)] > 0
+    logged = [r for r in caplog.records if str(damaged) in r.getMessage()]
+    assert logged
+    assert all(r.exc_info for r in logged)

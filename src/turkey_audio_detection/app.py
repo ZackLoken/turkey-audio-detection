@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -25,6 +26,8 @@ from turkey_audio_detection.spectrogram_render import (
     data_area_bounds,
     render_canvas_spectrogram,
 )
+
+logger = logging.getLogger(__name__)
 
 # Custom canvas component - replaces unmaintained streamlit-drawable-canvas;
 # can't render background images under Streamlit 1.30+ with monkey-patches.
@@ -232,8 +235,17 @@ def _spectrogram_pil_for_clip(
             img = Image.open(_io.BytesIO(data))
             img.load()
             return img.convert("RGB")
-        except Exception:
-            pass
+        except (
+            OSError,
+            SyntaxError,
+            ValueError,
+            Image.DecompressionBombError,
+        ):
+            logger.warning(
+                "Cannot read the cached spectrogram %s; drawing it again",
+                cached,
+                exc_info=True,
+            )
     return _spectrogram_for_canvas(str(clip_path), CANVAS_WIDTH, CANVAS_HEIGHT)
 
 
@@ -249,8 +261,12 @@ def _spectrogram_png_b64_for_clip(clip_path: Path, item_id: str) -> str:
     if cached.exists():
         try:
             return _b64.b64encode(cached.read_bytes()).decode()
-        except Exception:
-            pass
+        except OSError:
+            logger.warning(
+                "Cannot read the cached spectrogram %s; drawing it again",
+                cached,
+                exc_info=True,
+            )
     pil = _spectrogram_for_canvas(str(clip_path), CANVAS_WIDTH, CANVAS_HEIGHT)
     if pil is None:
         return ""
@@ -880,8 +896,12 @@ def main() -> None:
                 if "item_id" in df_lbl.columns and not df_lbl.empty:
                     df_lbl = df_lbl[df_lbl["item_id"].astype(str) != _item_id]
                     df_lbl.to_csv(labels_path, index=False)
-            except Exception:
-                pass
+            except (OSError, ValueError):
+                logger.exception(
+                    "Cannot remove the saved labels of %s from %s",
+                    _item_id,
+                    labels_path,
+                )
         st.session_state[_reset_key] = True
         st.session_state[f"canvas_nonce_{_item_id}"] = nonce + 1
         st.rerun()

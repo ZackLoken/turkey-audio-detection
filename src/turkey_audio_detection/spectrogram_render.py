@@ -7,12 +7,15 @@ streamlit / drawable-canvas import graph.
 from __future__ import annotations
 
 import io
+import logging
 from pathlib import Path
 
 import librosa
 import librosa.display
 import matplotlib.pyplot as plt
 from PIL import Image
+
+logger = logging.getLogger(__name__)
 
 # Spectrogram band shown in the reviewer canvas.
 # 50 Hz – 14 kHz covers the full audible range birds use (Wild Turkey calls
@@ -65,6 +68,9 @@ def render_canvas_spectrogram(
     try:
         y, sr = librosa.load(str(audio_path), sr=CANVAS_SR, mono=True)
     except Exception:
+        logger.exception(
+            "Cannot read the clip %s; it gets no spectrogram", audio_path
+        )
         return None
     if y.size == 0:
         return None

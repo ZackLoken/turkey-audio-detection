@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 import zoneinfo
 from datetime import datetime
@@ -21,6 +22,8 @@ from turkey_audio_detection.config import (
 from turkey_audio_detection.ids import make_detection_id, make_item_id
 from turkey_audio_detection.layout import RunLayout, find_aru_dirs
 from turkey_audio_detection.spectrogram_render import save_canvas_spectrogram
+
+logger = logging.getLogger(__name__)
 
 FILENAME_PATTERN = re.compile(r"^(\w+)_(\d{8})_(\d{6})\.wav$", re.IGNORECASE)
 
@@ -244,6 +247,11 @@ def stage_run_birdnet(layout: RunLayout, cfg: BirdNetConfig) -> pd.DataFrame:
             )
             recording.analyze()
         except Exception as exc:
+            logger.exception(
+                "BirdNET cannot analyze %s; the error goes to %s",
+                audio_path,
+                errors_path,
+            )
             errors.append({"filepath": audio_path, "error": str(exc)})
             processed_filepaths.add(audio_path)
             _checkpoint()
